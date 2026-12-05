@@ -159,7 +159,12 @@ function removeSkill(dshHome) {
 }
 
 function instructionFiles(dshHome) {
-  return [path.join(dshHome, 'AGENTS.md'), path.join(os.homedir(), '.claude', 'CLAUDE.md')];
+  return [
+    path.join(dshHome, 'AGENTS.md'),
+    path.join(os.homedir(), '.claude', 'CLAUDE.md'),
+    // Google Antigravity 的全局规则：~/.gemini/config/AGENTS.md（无 frontmatter，始终生效）
+    path.join(os.homedir(), '.gemini', 'config', 'AGENTS.md'),
+  ];
 }
 
 function installInstructions(dshHome, options) {

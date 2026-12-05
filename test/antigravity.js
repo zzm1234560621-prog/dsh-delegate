@@ -82,6 +82,23 @@ console.log('\n== 移除 ==');
   check('其它条目保留', Boolean(after.mcpServers.keep));
 }
 
+console.log('\n== 全局规则（AGENTS.md）==');
+{
+  const agents = require(path.join(ROOT, 'lib', 'agents'));
+  const results = agents.installInstructions(ctx.dshHome, {});
+  const rulesFile = path.join(profileHome, '.gemini', 'config', 'AGENTS.md');
+  check('规则文件已写入', fs.existsSync(rulesFile), results.map((r) => r.file + ':' + r.status).join(', '));
+  const text = fs.readFileSync(rulesFile, 'utf8');
+  check('包含 dsh-delegate 标记块', text.includes('<!-- dsh-delegate:start -->') && text.includes('<!-- dsh-delegate:end -->'));
+  check('正文提到 dsh_task', text.includes('dsh_task'));
+  agents.installInstructions(ctx.dshHome, {});
+  const again = fs.readFileSync(rulesFile, 'utf8');
+  check('重复安装只有一个块', (again.match(/dsh-delegate:start/g) || []).length === 1);
+  agents.removeInstructions(ctx.dshHome);
+  const removed = fs.readFileSync(rulesFile, 'utf8');
+  check('移除后标记消失', !removed.includes('dsh-delegate:start'));
+}
+
 process.env.USERPROFILE = realHome;
 process.env.HOME = realHome;
 fs.rmSync(sandbox, { recursive: true, force: true });
