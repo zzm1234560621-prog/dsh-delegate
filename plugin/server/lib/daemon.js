@@ -240,16 +240,32 @@ async function run(options = {}) {
   });
   process.on('exit', (code) => logLine(`exit code ${code}`));
 
-  // Auto-resume: retryable failures (gateway timeouts) are re-dispatched in the
-  // background, a couple at a time so the provider is not hammered again.
+  // Auto-resume runs in a separate process on purpose. Doing it here (scanning every
+  // run record + spawning DSH children synchronously) blocked the HTTP loop long
+  // enough that the dashboard and the DSH panel reported "service unreachable".
+  const cli = path.join(__dirname, '..', 'bin', 'dsh-delegate.js');
+  let resumeBusy = false;
   const resumeTimer = setInterval(() => {
-    const resume = require('./resume');
-    resume
-      .autoResumeTick()
-      .then((outcome) => {
-        if (outcome.resumed) logLine(`auto-resume started ${outcome.resumed}`);
-      })
-      .catch((cause) => logLine(`auto-resume failed: ${cause.message}`));
+    if (resumeBusy) return;
+    resumeBusy = true;
+    try {
+      const child = require('node:child_process').spawn(process.execPath, [cli, 'resume-tick'], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+      child.on('error', () => {
+        resumeBusy = false;
+      });
+      child.on('exit', (code) => {
+        resumeBusy = false;
+        if (code) logLine(`resume-tick exited ${code}`);
+      });
+      child.unref();
+    } catch (cause) {
+      resumeBusy = false;
+      logLine(`resume-tick spawn failed: ${cause.message}`);
+    }
   }, 30_000);
   resumeTimer.unref?.();
 

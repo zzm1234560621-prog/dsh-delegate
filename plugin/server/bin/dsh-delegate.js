@@ -645,6 +645,15 @@ function commandAutostart(args) {
   log(`服务：${daemon.running ? `运行中 ${daemon.url} (pid ${daemon.pid})` : '未运行'}`);
 }
 
+/** 由守护进程每 30 秒拉起一次：做一轮自动续接就退出。 */
+async function commandResumeTick() {
+  const resume = require('../lib/resume');
+  const outcome = await resume.autoResumeTick();
+  if (outcome.resumed) {
+    log(`auto-resume: ${outcome.resumed} 个任务已重新派发`);
+  }
+}
+
 function commandRetry(args) {
   const resume = require('../lib/resume');
   const limit = Number(args.limit) || 8;
@@ -699,6 +708,7 @@ async function main() {
   if (command === 'ui') return commandUi(args);
   if (command === 'daemon' || command === 'service') return commandDaemon(args);
   if (command === 'autostart') return commandAutostart(args);
+  if (command === 'resume-tick') return commandResumeTick();
   if (command === 'retry') return commandRetry(args);
   if (command === 'status') return commandStatus();
   if (command === 'statusline') return commandStatusline();

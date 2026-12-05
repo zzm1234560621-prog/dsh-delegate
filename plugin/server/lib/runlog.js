@@ -278,16 +278,47 @@ function findJob(jobId) {
 
 function listRuns(limit = 20) {
   ensureDir();
-  if (Date.now() - lastPrune > 15_000) prune();
+  // 看板每 1.5 秒轮询一次 /api/runs；旧实现每次都要 readdir + 逐个 readMeta 全部记录
+  // （423 个文件 ≈ 0.8–3.4 秒，同步 IO），轮询一多就把事件循环占满，表现为“服务未连接”。
+  // 现在只读最新的那几条，并缓存 1 秒以合并并发请求。
+  const memoKey = String(limit);
+  const now = Date.now();
+  if (listCache.has(memoKey) && now - listCache.get(memoKey).at < 1000) {
+    return listCache.get(memoKey).runs;
+  }
+
+  if (now - lastPrune > 60_000) {
+    lastPrune = now;
+    prune();
+  }
+
   let names = [];
   try {
     names = fs.readdirSync(dir()).filter((name) => name.endsWith('.json') && !name.startsWith('.'));
   } catch {
     return [];
   }
+
+  // run id 里带着创建时间（base36），按它排序就不用读内容；读不到的退回文件 mtime。
+  const ordered = names
+    .map((name) => {
+      const id = name.replace(/\.json$/, '');
+      let when = idTime(id);
+      if (!when) {
+        try {
+          when = fs.statSync(path.join(dir(), name)).mtimeMs;
+        } catch {
+          when = 0;
+        }
+      }
+      return { name, when };
+    })
+    .sort((a, b) => b.when - a.when)
+    .slice(0, Math.max(1, limit));
+
   const runs = [];
-  for (const name of names) {
-    const meta = readMeta(name.replace(/\.json$/, ''));
+  for (const entry of ordered) {
+    const meta = readMeta(entry.name.replace(/\.json$/, ''));
     if (!meta) continue;
     meta.state = liveState(meta);
     runs.push({
@@ -309,8 +340,13 @@ function listRuns(limit = 20) {
     });
   }
   runs.sort((a, b) => b.startedAt - a.startedAt);
-  return runs.slice(0, limit);
+
+  listCache.set(memoKey, { at: now, runs });
+  if (listCache.size > 20) listCache.delete(listCache.keys().next().value);
+  return runs;
 }
+
+const listCache = new Map();
 
 let lastPrune = 0;
 
