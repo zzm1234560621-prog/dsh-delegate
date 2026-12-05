@@ -340,6 +340,14 @@
         </div>
         <div class="quota-body" id="quota-codex-body"></div>
       </div>
+      <div class="quota-row" id="quota-antigravity">
+        <div class="quota-row-head">
+          <span class="quota-name">Antigravity</span>
+          <span class="pill warn" id="quota-antigravity-level">无数据</span>
+          <span class="hint quota-fresh" id="quota-antigravity-fresh"></span>
+        </div>
+        <div class="quota-body" id="quota-antigravity-body"></div>
+      </div>
     </div>
     <div class="quota-thresholds">
       <div class="quota-field">
@@ -353,7 +361,7 @@
       <button id="quota-save">保存阈值</button>
       <div class="msg" id="quota-msg"></div>
     </div>
-    <p class="hint">达到多派/全派时，Claude Code 每次收到你的消息会被提醒多把活派给 DSH；Codex 在新会话开始时收到同样的提醒。</p>
+    <p class="hint">达到多派/全派时，Claude Code 每次收到你的消息会被提醒多把活派给 DSH；Codex 在新会话开始时收到同样的提醒；Antigravity 通过全局规则常驻同一条分工说明。</p>
   </section>
 
 <section>
@@ -887,6 +895,11 @@ function renderSettings() {
 const QUOTA_PROVIDERS = [
   { id: 'claude', hint: '在终端里用 Claude Code（安装时加 --usage-hooks）时才会记录百分比；桌面应用 Code 标签不运行 statusline，触顶信息从会话日志里读。' },
   { id: 'codex', hint: '还没读到 Codex 的会话日志（~/.codex/sessions）。' },
+  {
+    id: 'antigravity',
+    hint:
+      'Antigravity 的 Google 额度不写本地文件，读不到百分比；它的派活提醒来自全局规则 ~/.gemini/config/AGENTS.md（静态，不随额度变化）。',
+  },
 ];
 const QUOTA_LIMIT_LABELS = { five_hour: '5 小时', seven_day: '本周', seven_day_opus: '本周 Opus', seven_day_sonnet: '本周 Sonnet' };
 const QUOTA_LEVELS = {
