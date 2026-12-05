@@ -561,9 +561,19 @@ async function commandDaemon(args) {
   const daemon = require('../lib/daemon');
   const running = daemon.status();
   if (running.running) {
-    log(`服务已在运行: ${running.url} (pid ${running.pid}, ${running.ui ? 'API + 看板' : '仅 API'})`);
-    if (withUi && args.open) openBrowser(running.url);
-    return;
+    // 进程活着不代表能用：事件循环卡死时端口还在，但请求永不返回。
+    // 启动 60 秒内的实例先当作正常（可能还在初始化）。
+    const fresh = running.startedAt && Date.now() - running.startedAt < 60_000;
+    const healthy = fresh ? true : await daemon.healthCheck(running.port || port);
+    if (healthy) {
+      log(`服务已在运行: ${running.url} (pid ${running.pid}, ${running.ui ? 'API + 看板' : '仅 API'})`);
+      if (withUi && args.open) openBrowser(running.url);
+      return;
+    }
+    log(`服务无响应（pid ${running.pid}），已强制重启`);
+    daemon.terminate(running.pid);
+    await require('../lib/daemon').waitForExit(running.pid, 8000).catch(() => {});
+    fs.rmSync(require('../lib/daemon').stateFile(), { force: true });
   }
   let started;
   try {
