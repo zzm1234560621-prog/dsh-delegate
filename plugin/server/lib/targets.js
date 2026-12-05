@@ -15,7 +15,7 @@ const path = require('node:path');
 const { which, spawnSyncCommand } = require('./dsh');
 
 const SERVER_NAME = 'dsh';
-const ALL_TARGETS = ['claude-desktop', 'claude-code', 'codex'];
+const ALL_TARGETS = ['claude-desktop', 'claude-code', 'codex', 'antigravity'];
 
 function home() {
   return os.homedir();
@@ -345,13 +345,82 @@ function removeCodex(options) {
 
 // ---------------------------------------------------------------- all
 
+
+/** Google Antigravity: 全局 MCP 配置在 ~/.gemini/config/mcp_config.json（mcpServers 映射）。 */
+function antigravityConfigPath() {
+  return path.join(home(), '.gemini', 'config', 'mcp_config.json');
+}
+
+function antigravityEntry(ctx) {
+  return {
+    command: ctx.nodePath,
+    args: [ctx.mcpPath],
+    env: { DSH_HOME: ctx.dshHome },
+    // Antigravity 默认每次工具调用 3 分钟；dsh_task 传 soft_wait_ms:0 时会一直等，
+    // 交给宿主超时会把调用打断，所以这里关掉它的限制，由我们自己的作业机制控制。
+    timeoutSeconds: -1,
+  };
+}
+
+function applyAntigravity(ctx, options) {
+  const file = antigravityConfigPath();
+  let json = {};
+  if (fs.existsSync(file)) {
+    const raw = fs.readFileSync(file, 'utf8').trim();
+    if (raw) {
+      try {
+        json = JSON.parse(raw);
+      } catch {
+        return { target: 'antigravity', status: 'skipped', file, detail: 'mcp_config.json 无法解析，未改动' };
+      }
+    }
+  }
+  if (!json || typeof json !== 'object' || Array.isArray(json)) {
+    return { target: 'antigravity', status: 'skipped', file, detail: 'mcp_config.json 结构不是对象，未改动' };
+  }
+  const servers = json.mcpServers && typeof json.mcpServers === 'object' ? json.mcpServers : {};
+  const wanted = antigravityEntry(ctx);
+  const current = servers[SERVER_NAME];
+  if (current && JSON.stringify(current) === JSON.stringify(wanted)) {
+    return { target: 'antigravity', status: 'unchanged', file, detail: 'mcpServers.' + SERVER_NAME + ' 已是最新' };
+  }
+  if (options.dryRun) {
+    return { target: 'antigravity', status: 'would-write', file, detail: 'mcpServers.' + SERVER_NAME };
+  }
+  backup(file);
+  json.mcpServers = { ...servers, [SERVER_NAME]: wanted };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n');
+  return { target: 'antigravity', status: 'written', file, detail: 'mcpServers.' + SERVER_NAME };
+}
+
+function removeAntigravity(options) {
+  const file = antigravityConfigPath();
+  if (!fs.existsSync(file)) return [];
+  let json;
+  try {
+    json = JSON.parse(fs.readFileSync(file, 'utf8') || '{}');
+  } catch {
+    return [{ target: 'antigravity', status: 'skipped', file, detail: '无法解析，未改动' }];
+  }
+  if (!json.mcpServers || !json.mcpServers[SERVER_NAME]) {
+    return [{ target: 'antigravity', status: 'absent', file }];
+  }
+  if (options.dryRun) return [{ target: 'antigravity', status: 'would-remove', file }];
+  backup(file);
+  delete json.mcpServers[SERVER_NAME];
+  fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n');
+  return [{ target: 'antigravity', status: 'removed', file }];
+}
+
 function applyAll(targets, ctx, options) {
   const results = [];
   for (const target of targets) {
     if (target === 'claude-desktop') results.push(...applyClaudeDesktop(ctx, options));
     else if (target === 'claude-code') results.push(applyClaudeCode(ctx, options));
     else if (target === 'codex') results.push(applyCodex(ctx, options));
-    else results.push({ target, status: 'unknown', detail: '未知目标（可选 claude-desktop / claude-code / codex）' });
+    else if (target === 'antigravity') results.push(applyAntigravity(ctx, options));
+    else results.push({ target, status: 'unknown', detail: '未知目标（可选 claude-desktop / claude-code / codex / antigravity）' });
   }
   return results;
 }
@@ -363,6 +432,7 @@ function removeAll(targets = ALL_TARGETS, options = {}) {
     if (target === 'claude-desktop') results.push(...removeClaudeDesktop(options));
     else if (target === 'claude-code') results.push(...removeClaudeCode(options));
     else if (target === 'codex') results.push(...removeCodex(options));
+    else if (target === 'antigravity') results.push(...removeAntigravity(options));
   }
   return results;
 }
@@ -373,6 +443,8 @@ module.exports = {
   claudeDesktopConfigs,
   claudeCodeConfigPath,
   codexConfigPath,
+  antigravityConfigPath,
+  applyAntigravity,
   applyAll,
   removeAll,
   sameEntry,

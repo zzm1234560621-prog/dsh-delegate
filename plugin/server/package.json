@@ -1,6 +1,6 @@
 {
   "name": "dsh-delegate",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Let Claude Desktop, Claude Code and Codex delegate self-contained tasks to a local DeepSeek Harness (DSH) subagent over MCP: parallel fan-out with per-task write scopes, async jobs that outlive host timeouts, token stats and a local dashboard. Zero dependencies.",
   "license": "MIT",
   "author": "zzm1234560621-prog",
@@ -42,12 +42,13 @@
     "test:regress": "node test/regress.js",
     "test:live": "node test/live.js",
     "test:quota": "node test/quota.js",
-    "test:all": "node test/smoke.js && node test/edge.js && node test/regress.js && node test/quota.js && node test/resume.js && node test/accounts.js",
+    "test:all": "node test/smoke.js && node test/edge.js && node test/regress.js && node test/quota.js && node test/resume.js && node test/accounts.js && node test/antigravity.js",
     "sync:plugin": "node scripts/sync-plugin.js",
     "pack": "node scripts/pack-release.js",
     "test:quota-merge": "node test/quota-merge.js",
     "test:resume": "node test/resume.js",
-    "test:accounts": "node test/accounts.js"
+    "test:accounts": "node test/accounts.js",
+    "test:antigravity": "node test/antigravity.js"
   },
   "keywords": [
     "mcp",

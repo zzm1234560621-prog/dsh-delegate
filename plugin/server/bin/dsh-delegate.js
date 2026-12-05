@@ -155,7 +155,7 @@ function verifyEntry(mcpPath) {
 }
 
 function parseTargets(value) {
-  const all = ['claude-desktop', 'claude-code', 'codex'];
+  const all = ['claude-desktop', 'claude-code', 'codex', 'antigravity'];
   if (!value || value === true) return all;
   const list = String(value)
     .split(',')
@@ -698,7 +698,7 @@ async function main() {
   log(`dsh-delegate ${pkg.version} — 让 Claude / Codex 把简单任务派给本机 DeepSeek Harness
 
 用法：
-  dsh-delegate install [--targets=claude-desktop,claude-code,codex] [--dry-run] [--copy-credentials] [--autostart] [--usage-hooks] [--no-dsh-plugin]
+  dsh-delegate install [--targets=claude-desktop,claude-code,codex,antigravity] [--dry-run] [--copy-credentials] [--autostart] [--usage-hooks] [--no-dsh-plugin]
   dsh-delegate quota                                     # Claude / Codex 额度和当前派活档位
   dsh-delegate retry [--limit=8] [--concurrency=2] [--id=run-...]   # 继续失败的任务
   dsh-delegate statusline | hook prompt                  # Claude Code 的 statusLine / UserPromptSubmit（--usage-hooks 配好）
