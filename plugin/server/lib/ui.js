@@ -242,6 +242,23 @@ async function handleApi(req, res, pathname) {
     }
   }
 
+  if (pathname === '/api/homes' && req.method === 'GET') {
+    return json(res, 200, { homes: require('./homes').list() });
+  }
+
+  if (pathname === '/api/homes' && req.method === 'POST') {
+    const body = await readBody(req);
+    try {
+      const homes = require('./homes');
+      let next;
+      if (body.action === 'remove') next = homes.remove(String(body.id || ''));
+      else next = homes.add({ id: body.id, label: body.label, home: body.home });
+      return json(res, 200, { ok: true, homes: next });
+    } catch (cause) {
+      return json(res, 400, { ok: false, error: cause.message });
+    }
+  }
+
   if (pathname === '/api/http' && req.method === 'GET') {
     const settings = config.readSettings();
     const runtime = require('./http-runtime').status();
@@ -532,9 +549,44 @@ function handleRequest(req, res, serveUi) {
     res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('forbidden: origin');
     return;
   }
+  const url = new URL(req.url, 'http://127.0.0.1');
+  const account = url.searchParams.get('account');
+  if (account && account !== 'default') {
+    const home = require('./homes').resolve(account);
+    if (!home) {
+      json(res, 400, { error: '未知账户：' + account });
+      return;
+    }
+    // 会动到进程/其它客户端配置的操作只能在当前账户上做
+    if (
+      url.pathname === '/api/service' ||
+      url.pathname === '/api/http' ||
+      url.pathname === '/api/service/restart' ||
+      url.pathname === '/api/clients/install' ||
+      url.pathname === '/api/provider/install' ||
+      url.pathname === '/api/test'
+    ) {
+      json(res, 400, { error: '「服务与自启动 / 客户端接入 / 自检」只能在当前账户的看板上操作（其它账户的设置可以改）' });
+      return;
+    }
+    dsh.withDshHome(home, () => handleRequestFor(req, res, serveUi, url));
+    return undefined;
+  }
+  return handleRequestFor(req, res, serveUi, url);
+}
+
+function handleRequestFor(req, res, serveUi, url) {
+  const origin = req.headers.origin;
+  if (!hostAllowed(req.headers.host)) {
+    res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('forbidden: host');
+    return;
+  }
+  if (!originAllowed(origin)) {
+    res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('forbidden: origin');
+    return;
+  }
   res.corsOrigin = origin || null;
 
-  const url = new URL(req.url, 'http://127.0.0.1');
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
     if (!serveUi) {
       json(res, 200, {

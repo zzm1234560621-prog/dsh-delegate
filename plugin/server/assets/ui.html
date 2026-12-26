@@ -204,6 +204,8 @@
   <span class="tag" id="dsh-tag">正在检测 DSH…</span>
   <span class="tag mono" id="node-tag"></span>
   <div style="flex:1"></div>
+  <select id="home-select" title="切换要查看/修改的账户（各自的 DSH_HOME）" style="max-width:220px;"></select>
+  <button class="ghost" id="home-add" title="添加另一个账户的 DSH_HOME">+ 账户</button>
   <button class="ghost" id="refresh">刷新状态</button>
 </header>
 
@@ -894,7 +896,13 @@ function pill(ok, text) {
   return span;
 }
 
+let currentAccount = new URLSearchParams(location.search).get('account') || 'default';
+
 async function api(path, options) {
+  if (currentAccount && currentAccount !== 'default') {
+    const sep = path.includes('?') ? '&' : '?';
+    path = path + sep + 'account=' + encodeURIComponent(currentAccount);
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   let response;
@@ -1566,7 +1574,31 @@ function showDisconnected(cause) {
   }, 3000);
 }
 
+async function loadHomes() {
+  try {
+    const data = await api('/api/homes');
+    const select = el('home-select');
+    if (!select) return;
+    select.innerHTML = '';
+    for (const home of data.homes) {
+      const option = document.createElement('option');
+      option.value = home.id;
+      option.textContent = home.label + (home.default ? '' : '');
+      option.title = home.home;
+      select.appendChild(option);
+    }
+    select.value = currentAccount;
+    if (select.value !== currentAccount) {
+      select.value = 'default';
+      currentAccount = 'default';
+    }
+  } catch {
+    /* 忽略：账户列表读不到时按默认账户走 */
+  }
+}
+
 async function load() {
+  await loadHomes();
   state = await api('/api/state');
   const banner = el('conn-banner');
   if (banner) banner.hidden = true;
