@@ -1636,6 +1636,21 @@ async function load() {
 }
 
 el('refresh').addEventListener('click', () => load().catch(showError));
+
+el('home-select').addEventListener('change', async () => {
+  currentAccount = el('home-select').value;
+  try { localStorage.setItem('dshAccount', currentAccount); } catch {}
+  await load();
+});
+
+el('home-add').addEventListener('click', async () => {
+  const home = prompt('另一个账户的 DSH_HOME 目录，例如 C:\\Users\\agy2\\.dsh');
+  if (!home) return;
+  try {
+    await api('/api/homes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ home: home.trim() }) });
+    await loadHomes();
+  } catch (cause) { alert(cause.message); }
+});
 el('refresh-runs').addEventListener('click', () => loadRuns());
 el('resume-failed').addEventListener('click', async () => {
   const button = el('resume-failed');
