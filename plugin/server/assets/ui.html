@@ -896,7 +896,7 @@ function pill(ok, text) {
   return span;
 }
 
-let currentAccount = new URLSearchParams(location.search).get('account') || 'default';
+let currentAccount = new URLSearchParams(location.search).get('account') || (() => { try { return localStorage.getItem('dshAccount') || 'default'; } catch { return 'default'; } })();
 
 async function api(path, options) {
   if (currentAccount && currentAccount !== 'default') {
