@@ -464,6 +464,15 @@
       </div>
     </div>
 
+    <div style="margin-top:12px;">
+      <label>硬上限目录（白名单加/删只能在这些目录之下；留空 = 不限）</label>
+      <div id="http-ceiling" style="display:grid; gap:6px; margin-top:6px;"></div>
+      <div class="row" style="gap:8px; margin-top:8px; flex-wrap:wrap;">
+        <input id="http-ceiling-add" placeholder="D:\" style="flex:1; min-width:240px;" />
+        <button class="ghost" id="http-ceiling-add-btn">添加上限</button>
+      </div>
+    </div>
+
     <div class="row" style="gap:10px; margin-top:12px; flex-wrap:wrap; align-items:center;">
       <label class="hint" style="margin:0; display:flex; align-items:center; gap:6px;">
         <input type="checkbox" id="http-enabled" style="width:auto;" /> 启用
@@ -1154,6 +1163,36 @@ function httpRootsRender(roots) {
   }
 }
 
+function httpCeilingRender(ceiling) {
+  const box = el('http-ceiling');
+  box.innerHTML = '';
+  if (!ceiling || !ceiling.length) {
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = '未设置硬上限（任何目录都能加入白名单）';
+    box.appendChild(hint);
+    return;
+  }
+  for (const root of ceiling) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.style.cssText = 'gap:8px; align-items:center;';
+    const text = document.createElement('span');
+    text.className = 'mono';
+    text.textContent = root;
+    text.style.flex = '1';
+    const remove = document.createElement('button');
+    remove.className = 'ghost';
+    remove.textContent = '移除';
+    remove.addEventListener('click', () => {
+      httpState.settings.httpRootCeiling = (httpState.settings.httpRootCeiling || []).filter((p) => p !== root);
+      httpCeilingRender(httpState.settings.httpRootCeiling);
+    });
+    row.append(text, remove);
+    box.appendChild(row);
+  }
+}
+
 async function loadHttp() {
   try {
     const data = await api('/api/http');
@@ -1167,6 +1206,8 @@ async function loadHttp() {
     el('http-rate').value = s.httpRatePerMin;
     el('http-passcode').textContent = s.httpPasscode || '（未设置）';
     httpRootsRender(s.httpAllowedRoots || []);
+    httpState.settings.httpRootCeiling = s.httpRootCeiling || [];
+    httpCeilingRender(s.httpRootCeiling || []);
     const pill = el('http-state');
     if (rt.running) {
       pill.className = 'pill ok';
@@ -1798,6 +1839,17 @@ el('save-settings').addEventListener('click', async () => {
 
 el('account-refresh').addEventListener('click', () => loadAccounts());
 
+el('http-ceiling-add-btn').addEventListener('click', () => {
+  const input = el('http-ceiling-add');
+  const value = input.value.trim();
+  if (!value) return;
+  const ceiling = httpState.settings.httpRootCeiling || [];
+  if (!ceiling.includes(value)) ceiling.push(value);
+  httpState.settings.httpRootCeiling = ceiling;
+  input.value = '';
+  httpCeilingRender(ceiling);
+});
+
 el('http-root-add-btn').addEventListener('click', () => {
   const input = el('http-root-add');
   const value = input.value.trim();
@@ -1822,6 +1874,7 @@ el('http-save').addEventListener('click', async () => {
         httpPort: Number(el('http-port').value),
         httpPublicHost: el('http-public-host').value.trim(),
         httpAllowedRoots: httpState.settings.httpAllowedRoots || [],
+        httpRootCeiling: httpState.settings.httpRootCeiling || [],
         httpSoftWaitMs: Number(el('http-softwait').value),
         httpRatePerMin: Number(el('http-rate').value),
       }),

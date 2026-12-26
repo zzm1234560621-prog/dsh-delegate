@@ -30,7 +30,7 @@ const mcp = require('./mcp');
 const { dshHome } = require('./dsh');
 const { readSettings, writeSettings } = require('./config');
 
-const ALLOWED_TOOLS = new Set(['dsh_task', 'dsh_parallel', 'dsh_job']);
+const ALLOWED_TOOLS = new Set(['dsh_task', 'dsh_parallel', 'dsh_job', 'dsh_allow']);
 
 function storeFile() {
   return path.join(dshHome(), 'http-oauth.json');
@@ -158,7 +158,10 @@ function enforcePolicy(message, options) {
   const params = message.params || {};
   const name = params.name;
   if (!ALLOWED_TOOLS.has(name)) {
-    return { error: `工具 ${name} 未在 HTTP 端点开放（只有 dsh_task / dsh_parallel / dsh_job）` };
+    return { error: `工具 ${name} 未在 HTTP 端点开放（只有 dsh_task / dsh_parallel / dsh_job / dsh_allow）` };
+  }
+  if (name === 'dsh_allow') {
+    return { message };
   }
 
   const args = { ...(params.arguments || {}) };

@@ -82,8 +82,8 @@ function request(method, p, { headers = {}, body, form } = {}) {
     });
     check('静态 apiKey 可用', ok.status === 200 && ok.text.includes('dsh_task'));
     const names = (JSON.parse(ok.text).result.tools || []).map((t) => t.name);
-    check('HTTP 不列出 dsh_allow', !names.includes('dsh_allow'));
-    check('HTTP 只列 3 个工具', names.length === 3, names.join(','));
+    check('HTTP 列出 dsh_allow（云端也能管白名单）', names.includes('dsh_allow'));
+    check('HTTP 列 4 个工具', names.length === 4, names.join(','));
   }
 
   console.log('\n== 工具与策略 ==');
