@@ -488,6 +488,12 @@
       <button id="http-save">保存并应用</button>
       <span class="msg" id="http-msg" style="margin:0"></span>
     </div>
+    <div class="row" style="gap:10px; margin-top:10px; flex-wrap:wrap; align-items:center;">
+      <span class="hint" style="margin:0">Cloudflare 隧道</span>
+      <span class="pill" id="tunnel-state">—</span>
+      <span class="hint" id="tunnel-msg" style="margin:0"></span>
+      <button class="ghost" id="tunnel-restart">重启隧道</button>
+    </div>
     <p class="hint">保存后守护进程会立刻按新设置启动/重启这个端点。Gemini 连接时会被带到授权页，输入上面的口令即可。</p>
   </section>
 
@@ -1201,6 +1207,22 @@ function httpCeilingRender(ceiling) {
   }
 }
 
+function renderTunnel(tunnel) {
+  const pill = el('tunnel-state');
+  const msg = el('tunnel-msg');
+  if (!pill) return;
+  if (!tunnel) { pill.className = 'pill'; pill.textContent = '—'; if (msg) msg.textContent = ''; return; }
+  if (tunnel.running) {
+    pill.className = 'pill ok';
+    pill.textContent = '运行中' + (tunnel.pid ? ' · pid ' + tunnel.pid : '');
+    if (msg) msg.textContent = '';
+  } else {
+    pill.className = 'pill warn';
+    pill.textContent = tunnel.managed ? '未运行' : '未启用';
+    if (msg) msg.textContent = tunnel.error || tunnel.note || '';
+  }
+}
+
 async function loadHttp() {
   try {
     const data = await api('/api/http');
@@ -1214,6 +1236,7 @@ async function loadHttp() {
     el('http-rate').value = s.httpRatePerMin;
     el('http-passcode').textContent = s.httpPasscode || '（未设置）';
     httpRootsRender(s.httpAllowedRoots || []);
+    renderTunnel(data.tunnel);
     httpState.settings.httpRootCeiling = s.httpRootCeiling || [];
     httpCeilingRender(s.httpRootCeiling || []);
     const pill = el('http-state');
@@ -1942,6 +1965,17 @@ el('http-save').addEventListener('click', async () => {
     await loadHttp();
   } catch (cause) {
     msg.className = 'msg err';
+    msg.textContent = cause.message;
+  }
+});
+
+el('tunnel-restart').addEventListener('click', async () => {
+  const msg = el('tunnel-msg');
+  msg.textContent = '重启中…';
+  try {
+    const result = await api('/api/http/tunnel', { method: 'POST' });
+    renderTunnel(result.tunnel);
+  } catch (cause) {
     msg.textContent = cause.message;
   }
 });

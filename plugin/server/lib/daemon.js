@@ -199,6 +199,17 @@ async function run(options = {}) {
   logLine(`started ${url} (${withUi ? 'api + dashboard' : 'api only'})`);
 
   // 云端 HTTP MCP（给 Gemini 网页版）：按设置拉起；改设置后由看板 API 调 ensure()
+  // Cloudflare 隧道：由守护进程自己启动并监督（计划任务在电池模式下会被跳过）
+  try {
+    const tunnel = require('./tunnel');
+    tunnel.ensure().then((state) => {
+      if (state.running) logLine(`tunnel started pid=${state.pid}`);
+      else if (state.error) logLine(`tunnel not started: ${state.error}`);
+    }).catch((cause) => logLine(`tunnel failed: ${cause.message}`));
+  } catch (cause) {
+    logLine(`tunnel init failed: ${cause.message}`);
+  }
+
   try {
     const httpRuntime = require('./http-runtime');
     httpRuntime.ensure().then((state) => {
@@ -249,7 +260,14 @@ async function run(options = {}) {
   process.on('unhandledRejection', (cause) => {
     logLine(`unhandled rejection: ${cause && cause.stack ? cause.stack : cause}`);
   });
-  process.on('exit', (code) => logLine(`exit code ${code}`));
+  process.on('exit', (code) => {
+    try {
+      require('./tunnel').stop();
+    } catch {
+      /* ignore */
+    }
+    logLine(`exit code ${code}`);
+  });
 
   // Auto-resume runs in a separate process on purpose. Doing it here (scanning every
   // run record + spawning DSH children synchronously) blocked the HTTP loop long

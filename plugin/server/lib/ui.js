@@ -275,7 +275,20 @@ async function handleApi(req, res, pathname) {
         httpApiKeySet: Boolean(settings.httpApiKey),
       },
       runtime,
+      tunnel: require('./tunnel').status(),
     });
+  }
+
+  if (pathname === '/api/http/tunnel' && req.method === 'POST') {
+    try {
+      const settings = config.readSettings();
+      const tunnel = require('./tunnel');
+      tunnel.stop();
+      const state = await tunnel.ensure(settings);
+      return json(res, 200, { ok: true, tunnel: state });
+    } catch (cause) {
+      return json(res, 400, { ok: false, error: cause.message });
+    }
   }
 
   if (pathname === '/api/http' && req.method === 'POST') {
@@ -307,7 +320,8 @@ async function handleApi(req, res, pathname) {
       }
       const settings = config.writeSettings(patch);
       const runtime = await require('./http-runtime').ensure(settings);
-      return json(res, 200, { ok: true, runtime });
+      const tunnel = await require('./tunnel').ensure(settings);
+      return json(res, 200, { ok: true, runtime, tunnel });
     } catch (cause) {
       return json(res, 400, { ok: false, error: cause.message });
     }
@@ -612,6 +626,7 @@ function handleRequest(req, res, serveUi) {
               httpApiKeySet: Boolean(settings.httpApiKey),
             },
             runtime: { running: false, port: null, url: null, localUrl: null, startedAt: null, error: null, note: '云端接入由运行看板的账户管理' },
+            tunnel: { managed: false, running: false, pid: null, config: null, error: null, note: '隧道由运行看板的账户管理' },
           });
         }
         return handleRequestFor(req, res, serveUi, url);
