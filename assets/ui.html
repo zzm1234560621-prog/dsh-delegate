@@ -1839,27 +1839,36 @@ el('save-settings').addEventListener('click', async () => {
 
 el('account-refresh').addEventListener('click', () => loadAccounts());
 
-el('http-ceiling-add-btn').addEventListener('click', () => {
-  const input = el('http-ceiling-add');
-  const value = input.value.trim();
-  if (!value) return;
-  const ceiling = httpState.settings.httpRootCeiling || [];
-  if (!ceiling.includes(value)) ceiling.push(value);
-  httpState.settings.httpRootCeiling = ceiling;
-  input.value = '';
-  httpCeilingRender(ceiling);
-});
+function addHttpRoot(kind) {
+  const inputEl = kind === 'ceiling' ? el('http-ceiling-add') : el('http-root-add');
+  const msg = el('http-msg');
+  const value = inputEl.value.trim();
+  if (!value) {
+    msg.className = 'msg err';
+    msg.textContent = '先在输入框里填一个目录路径，再点添加';
+    inputEl.focus();
+    return;
+  }
+  const key = kind === 'ceiling' ? 'httpRootCeiling' : 'httpAllowedRoots';
+  const list = httpState.settings[key] || [];
+  if (list.includes(value)) {
+    msg.className = 'msg err';
+    msg.textContent = '已经在列表里了：' + value;
+    return;
+  }
+  list.push(value);
+  httpState.settings[key] = list;
+  inputEl.value = '';
+  msg.className = 'msg ok';
+  msg.textContent = '已加入列表（点「保存并应用」后生效）：' + value;
+  if (kind === 'ceiling') httpCeilingRender(list);
+  else httpRootsRender(list);
+}
 
-el('http-root-add-btn').addEventListener('click', () => {
-  const input = el('http-root-add');
-  const value = input.value.trim();
-  if (!value) return;
-  const roots = httpState.settings.httpAllowedRoots || [];
-  if (!roots.includes(value)) roots.push(value);
-  httpState.settings.httpAllowedRoots = roots;
-  input.value = '';
-  httpRootsRender(roots);
-});
+el('http-ceiling-add-btn').addEventListener('click', () => addHttpRoot('ceiling'));
+el('http-root-add-btn').addEventListener('click', () => addHttpRoot('root'));
+el('http-root-add').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); addHttpRoot('root'); } });
+el('http-ceiling-add').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); addHttpRoot('ceiling'); } });
 
 el('http-save').addEventListener('click', async () => {
   const msg = el('http-msg');

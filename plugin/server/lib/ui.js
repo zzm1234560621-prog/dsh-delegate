@@ -274,6 +274,20 @@ async function handleApi(req, res, pathname) {
       if (Array.isArray(patch.httpRootCeiling)) {
         patch.httpRootCeiling = patch.httpRootCeiling.map((p) => String(p).trim()).filter(Boolean);
       }
+      // 白名单/硬上限里的目录必须真实存在，否则任务会在启动后才报错
+      for (const key of ['httpAllowedRoots', 'httpRootCeiling']) {
+        if (!Array.isArray(patch[key])) continue;
+        const bad = patch[key].filter((p) => {
+          try {
+            return !fs.statSync(p).isDirectory();
+          } catch {
+            return true;
+          }
+        });
+        if (bad.length) {
+          return json(res, 400, { ok: false, error: '这些目录不存在或不是目录：' + bad.join('、') });
+        }
+      }
       const settings = config.writeSettings(patch);
       const runtime = await require('./http-runtime').ensure(settings);
       return json(res, 200, { ok: true, runtime });
