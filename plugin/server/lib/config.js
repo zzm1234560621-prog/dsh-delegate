@@ -58,6 +58,13 @@ const DEFAULT_SETTINGS = {
   resumeRoots: [], // only auto-resume runs whose cwd is under one of these; empty = any
   autoResume: true, // re-dispatch retryable failures in the background
   autoResumeLimit: 2, // how many per tick
+  httpPort: 7790, // Streamable HTTP MCP endpoint for cloud clients (Gemini web)
+  httpPublicHost: '', // e.g. dsh.example.com — required; Host header must match
+  httpAllowedRoots: [], // working dirs the HTTP endpoint may delegate into; required
+  httpPasscode: '', // consent page passcode; generated on first start when empty
+  httpApiKey: '', // optional static bearer token for testing/curl
+  httpRatePerMin: 30, // per-token rate limit
+  httpSoftWaitMs: 20000, // cap on a single tool call wait (cloud clients time out sooner)
   quotaHighPct: 70, // a client's plan usage at/over this: delegate more
   quotaCriticalPct: 90, // at/over this: delegate everything delegable
 };
@@ -386,6 +393,19 @@ function sanitizeSettings(input) {
   if (Number.isFinite(input.daemonPort)) out.daemonPort = Math.min(Math.max(Math.floor(input.daemonPort), 1024), 65535);
   if (typeof input.daemonUi === 'boolean') out.daemonUi = input.daemonUi;
   if (typeof input.daemonAutostart === 'boolean') out.daemonAutostart = input.daemonAutostart;
+  if (Number.isFinite(input.httpPort)) out.httpPort = Math.min(Math.max(Math.floor(input.httpPort), 1024), 65535);
+  if (typeof input.httpPublicHost === 'string') out.httpPublicHost = input.httpPublicHost.trim().slice(0, 200);
+  if (Array.isArray(input.httpAllowedRoots)) {
+    out.httpAllowedRoots = input.httpAllowedRoots.filter((p) => typeof p === 'string' && p.trim()).slice(0, 20);
+  }
+  if (typeof input.httpPasscode === 'string') out.httpPasscode = input.httpPasscode.trim().slice(0, 100);
+  if (typeof input.httpApiKey === 'string') out.httpApiKey = input.httpApiKey.trim().slice(0, 200);
+  if (Number.isFinite(input.httpRatePerMin)) {
+    out.httpRatePerMin = Math.min(Math.max(Math.floor(input.httpRatePerMin), 1), 600);
+  }
+  if (Number.isFinite(input.httpSoftWaitMs)) {
+    out.httpSoftWaitMs = Math.min(Math.max(Math.floor(input.httpSoftWaitMs), 1000), 45000);
+  }
   if (Array.isArray(input.resumeRoots)) {
     out.resumeRoots = input.resumeRoots.filter((root) => typeof root === 'string' && root.trim()).slice(0, 50);
   }

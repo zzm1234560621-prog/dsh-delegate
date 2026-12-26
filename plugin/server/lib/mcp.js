@@ -1,5 +1,7 @@
 'use strict';
 
+const { AsyncLocalStorage } = require('node:async_hooks');
+
 /**
  * MCP stdio server.
  *
@@ -852,15 +854,38 @@ function safeWrite(text) {
   }
 }
 
+/** 每个并发请求有自己的回包通道（stdio 进程默认写 stdout，HTTP 用 sink）。 */
+const TRANSPORT = new AsyncLocalStorage();
+
+function activeTransport() {
+  const sink = TRANSPORT.getStore();
+  return sink && typeof sink.reply === 'function' ? sink : null;
+}
+
 function sendNotification(method, params) {
+  const sink = activeTransport();
+  if (sink) {
+    if (typeof sink.notify === 'function') sink.notify(method, params);
+    return;
+  }
   safeWrite(`${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`);
 }
 
 function reply(id, result) {
+  const sink = activeTransport();
+  if (sink) {
+    sink.reply(id, result);
+    return;
+  }
   safeWrite(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
 }
 
 function replyError(id, code, message) {
+  const sink = activeTransport();
+  if (sink) {
+    sink.replyError(id, code, message);
+    return;
+  }
   safeWrite(`${JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } })}\n`);
 }
 
@@ -999,7 +1024,7 @@ function serve() {
   process.on('exit', () => interruptJobs('MCP 服务进程意外退出'));
 }
 
-module.exports = { serve, TOOLS, callTask, callParallel, callJob, softWait, jobWait, MAX_WAIT_MS };
+module.exports = { serve, handle, TRANSPORT, TOOLS, callTask, callParallel, callJob, softWait, jobWait, MAX_WAIT_MS };
 
 // Running this file directly starts the stdio server; client configs point here.
 if (require.main === module) serve();

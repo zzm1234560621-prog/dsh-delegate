@@ -42,7 +42,7 @@
     "test:regress": "node test/regress.js",
     "test:live": "node test/live.js",
     "test:quota": "node test/quota.js",
-    "test:all": "node test/smoke.js && node test/edge.js && node test/regress.js && node test/quota.js && node test/resume.js && node test/accounts.js && node test/antigravity.js && node test/daemon-health.js && node test/runlog-perf.js",
+    "test:all": "node test/smoke.js && node test/edge.js && node test/regress.js && node test/quota.js && node test/resume.js && node test/accounts.js && node test/antigravity.js && node test/daemon-health.js && node test/runlog-perf.js && node test/mcp-http.js",
     "sync:plugin": "node scripts/sync-plugin.js",
     "pack": "node scripts/pack-release.js",
     "test:quota-merge": "node test/quota-merge.js",
@@ -50,7 +50,8 @@
     "test:accounts": "node test/accounts.js",
     "test:antigravity": "node test/antigravity.js",
     "test:daemon-health": "node test/daemon-health.js",
-    "test:runlog-perf": "node test/runlog-perf.js"
+    "test:runlog-perf": "node test/runlog-perf.js",
+    "test:mcp-http": "node test/mcp-http.js"
   },
   "keywords": [
     "mcp",

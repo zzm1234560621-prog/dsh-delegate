@@ -654,6 +654,34 @@ async function commandResumeTick() {
   }
 }
 
+/** 给云端客户端（Gemini 网页版）用的 Streamable HTTP MCP 端点。 */
+async function commandHttp(args) {
+  const config = require('../lib/config');
+  const patch = {};
+  if (args.port !== undefined) patch.httpPort = Number(args.port);
+  if (args['public-host'] !== undefined) patch.httpPublicHost = String(args['public-host']);
+  if (args.root !== undefined) {
+    patch.httpAllowedRoots = String(args.root)
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean);
+  }
+  if (args.passcode !== undefined) patch.httpPasscode = String(args.passcode);
+  if (args['api-key'] !== undefined) patch.httpApiKey = String(args['api-key']);
+  if (args['soft-wait'] !== undefined) patch.httpSoftWaitMs = Number(args['soft-wait']);
+  if (args['rotate-passcode']) patch.httpPasscode = '';
+  if (Object.keys(patch).length) config.writeSettings(patch);
+
+  const started = await require('../lib/mcp-http').start({});
+  log(`HTTP MCP 已启动`);
+  log(`  公开地址: ${started.url}`);
+  log(`  本机地址: ${started.localUrl}`);
+  log(`  允许目录: ${started.allowedRoots.join(', ')}`);
+  log(`  授权口令: ${started.passcode}`);
+  log('  在 Gemini 里把上面那个 https 地址填进“Connect to an MCP server”即可；');
+  log('  首次授权页需要输入上面的口令。Ctrl+C 退出。');
+}
+
 function commandRetry(args) {
   const resume = require('../lib/resume');
   const limit = Number(args.limit) || 8;
@@ -709,6 +737,7 @@ async function main() {
   if (command === 'daemon' || command === 'service') return commandDaemon(args);
   if (command === 'autostart') return commandAutostart(args);
   if (command === 'resume-tick') return commandResumeTick();
+  if (command === 'http') return commandHttp(args);
   if (command === 'retry') return commandRetry(args);
   if (command === 'status') return commandStatus();
   if (command === 'statusline') return commandStatusline();
