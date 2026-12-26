@@ -429,7 +429,58 @@
     <pre id="test-out">等待运行…</pre>
   </section>
 
-  <section>
+  <section id="http-section">
+    <h2><span class="dot"></span>云端接入（HTTP MCP，给 Gemini 网页版）</h2>
+    <div class="row" style="gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+      <span class="pill" id="http-state">未启用</span>
+      <span class="hint" id="http-url" style="margin:0"></span>
+    </div>
+    <div class="grid">
+      <div>
+        <label for="http-public-host">公开域名</label>
+        <input id="http-public-host" placeholder="dsh.amorfat.com" />
+        <div class="hint">Cloudflare Tunnel 绑定的那个子域名；Gemini 里填 https://这个域名/mcp</div>
+      </div>
+      <div>
+        <label for="http-port">本机端口</label>
+        <input id="http-port" type="number" min="1024" max="65535" step="1" />
+      </div>
+      <div>
+        <label for="http-softwait">单次等待上限（毫秒）</label>
+        <input id="http-softwait" type="number" min="1000" max="45000" step="1000" />
+      </div>
+      <div>
+        <label for="http-rate">每分钟限流（次）</label>
+        <input id="http-rate" type="number" min="1" max="600" step="1" />
+      </div>
+    </div>
+
+    <div style="margin-top:12px;">
+      <label>白名单目录（HTTP 端点只能在这些目录里派活）</label>
+      <div id="http-roots" style="display:grid; gap:6px; margin-top:6px;"></div>
+      <div class="row" style="gap:8px; margin-top:8px; flex-wrap:wrap;">
+        <input id="http-root-add" placeholder="D:\some\project" style="flex:1; min-width:240px;" />
+        <button class="ghost" id="http-root-add-btn">添加目录</button>
+      </div>
+    </div>
+
+    <div class="row" style="gap:10px; margin-top:12px; flex-wrap:wrap; align-items:center;">
+      <label class="hint" style="margin:0; display:flex; align-items:center; gap:6px;">
+        <input type="checkbox" id="http-enabled" style="width:auto;" /> 启用
+      </label>
+      <span class="hint" style="margin:0">授权口令</span>
+      <span class="mono" id="http-passcode">—</span>
+      <button class="ghost" id="http-rotate">重新生成口令</button>
+    </div>
+
+    <div class="row" style="margin-top:12px; gap:8px; flex-wrap:wrap;">
+      <button id="http-save">保存并应用</button>
+      <span class="msg" id="http-msg" style="margin:0"></span>
+    </div>
+    <p class="hint">保存后守护进程会立刻按新设置启动/重启这个端点。Gemini 连接时会被带到授权页，输入上面的口令即可。</p>
+  </section>
+
+<section>
     <h2><span class="dot"></span>客户端接入</h2>
     <table>
       <thead><tr><th>客户端</th><th>配置位置</th><th>状态</th></tr></thead>
@@ -1070,6 +1121,73 @@ function showQuotaError(cause) {
   }
 }
 
+let httpState = null;
+
+function httpRootsRender(roots) {
+  const box = el('http-roots');
+  box.innerHTML = '';
+  if (!roots.length) {
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = '还没有白名单目录（为空时不会启动端点）';
+    box.appendChild(hint);
+    return;
+  }
+  for (const root of roots) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.style.cssText = 'gap:8px; align-items:center;';
+    const text = document.createElement('span');
+    text.className = 'mono';
+    text.textContent = root;
+    text.style.flex = '1';
+    const remove = document.createElement('button');
+    remove.className = 'ghost';
+    remove.textContent = '移除';
+    remove.addEventListener('click', async () => {
+      const next = (httpState.settings.httpAllowedRoots || []).filter((p) => p !== root);
+      httpState.settings.httpAllowedRoots = next;
+      httpRootsRender(next);
+    });
+    row.append(text, remove);
+    box.appendChild(row);
+  }
+}
+
+async function loadHttp() {
+  try {
+    const data = await api('/api/http');
+    httpState = data;
+    const s = data.settings;
+    const rt = data.runtime;
+    el('http-enabled').checked = Boolean(s.httpEnabled);
+    el('http-public-host').value = s.httpPublicHost || '';
+    el('http-port').value = s.httpPort;
+    el('http-softwait').value = s.httpSoftWaitMs;
+    el('http-rate').value = s.httpRatePerMin;
+    el('http-passcode').textContent = s.httpPasscode || '（未设置）';
+    httpRootsRender(s.httpAllowedRoots || []);
+    const pill = el('http-state');
+    if (rt.running) {
+      pill.className = 'pill ok';
+      pill.textContent = '运行中';
+      el('http-url').textContent = rt.url + ' · 本机 ' + rt.localUrl;
+    } else if (s.httpEnabled) {
+      pill.className = 'pill warn';
+      pill.textContent = '启用了但没起来';
+      el('http-url').textContent = rt.error || '';
+    } else {
+      pill.className = 'pill';
+      pill.textContent = '未启用';
+      el('http-url').textContent = '';
+    }
+  } catch (cause) {
+    el('http-state').className = 'pill err';
+    el('http-state').textContent = '读取失败';
+    el('http-msg').textContent = cause.message;
+  }
+}
+
 async function loadAccounts() {
   const box = el('account-rows');
   const msg = el('account-msg');
@@ -1439,6 +1557,7 @@ async function load() {
   renderClients();
   await loadService();
   await loadAccounts();
+  await loadHttp();
   await loadCatalogs(false);
   await loadRuns();
 }
@@ -1678,6 +1797,58 @@ el('save-settings').addEventListener('click', async () => {
 });
 
 el('account-refresh').addEventListener('click', () => loadAccounts());
+
+el('http-root-add-btn').addEventListener('click', () => {
+  const input = el('http-root-add');
+  const value = input.value.trim();
+  if (!value) return;
+  const roots = httpState.settings.httpAllowedRoots || [];
+  if (!roots.includes(value)) roots.push(value);
+  httpState.settings.httpAllowedRoots = roots;
+  input.value = '';
+  httpRootsRender(roots);
+});
+
+el('http-save').addEventListener('click', async () => {
+  const msg = el('http-msg');
+  msg.className = 'msg';
+  msg.textContent = '保存中…';
+  try {
+    const result = await api('/api/http', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        httpEnabled: el('http-enabled').checked,
+        httpPort: Number(el('http-port').value),
+        httpPublicHost: el('http-public-host').value.trim(),
+        httpAllowedRoots: httpState.settings.httpAllowedRoots || [],
+        httpSoftWaitMs: Number(el('http-softwait').value),
+        httpRatePerMin: Number(el('http-rate').value),
+      }),
+    });
+    msg.className = 'msg ok';
+    msg.textContent = result.runtime && result.runtime.running
+      ? '已保存并生效：' + result.runtime.url
+      : '已保存' + (result.runtime && result.runtime.error ? '，但未启动：' + result.runtime.error : '');
+    await loadHttp();
+  } catch (cause) {
+    msg.className = 'msg err';
+    msg.textContent = cause.message;
+  }
+});
+
+el('http-rotate').addEventListener('click', async () => {
+  const msg = el('http-msg');
+  try {
+    const result = await api('/api/http/passcode', { method: 'POST' });
+    msg.className = 'msg ok';
+    msg.textContent = '新口令：' + result.passcode;
+    await loadHttp();
+  } catch (cause) {
+    msg.className = 'msg err';
+    msg.textContent = cause.message;
+  }
+});
 
 el('account-autoswitch').addEventListener('change', async () => {
   const msg = el('account-msg');

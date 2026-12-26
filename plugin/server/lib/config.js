@@ -58,6 +58,7 @@ const DEFAULT_SETTINGS = {
   resumeRoots: [], // only auto-resume runs whose cwd is under one of these; empty = any
   autoResume: true, // re-dispatch retryable failures in the background
   autoResumeLimit: 2, // how many per tick
+  httpEnabled: false, // start the Streamable HTTP MCP endpoint inside the daemon
   httpPort: 7790, // Streamable HTTP MCP endpoint for cloud clients (Gemini web)
   httpPublicHost: '', // e.g. dsh.example.com — required; Host header must match
   httpAllowedRoots: [], // working dirs the HTTP endpoint may delegate into; required
@@ -393,6 +394,7 @@ function sanitizeSettings(input) {
   if (Number.isFinite(input.daemonPort)) out.daemonPort = Math.min(Math.max(Math.floor(input.daemonPort), 1024), 65535);
   if (typeof input.daemonUi === 'boolean') out.daemonUi = input.daemonUi;
   if (typeof input.daemonAutostart === 'boolean') out.daemonAutostart = input.daemonAutostart;
+  if (typeof input.httpEnabled === 'boolean') out.httpEnabled = input.httpEnabled;
   if (Number.isFinite(input.httpPort)) out.httpPort = Math.min(Math.max(Math.floor(input.httpPort), 1024), 65535);
   if (typeof input.httpPublicHost === 'string') out.httpPublicHost = input.httpPublicHost.trim().slice(0, 200);
   if (Array.isArray(input.httpAllowedRoots)) {
