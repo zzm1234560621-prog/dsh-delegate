@@ -187,7 +187,7 @@ async function withServer(fn) {
 (async () => {
   await withServer(async ({ send, child }) => {
     const list = await send('tools/list', {});
-    check('tools/list 返回 3 个工具', (list.result?.tools || []).length === 3);
+    check('tools/list 返回 4 个工具（含 dsh_allow）', (list.result?.tools || []).length === 4);
 
     const unknown = await send('tools/call', { name: 'no_such_tool', arguments: {} });
     check('未知工具返回错误文本', Boolean(unknown.result?.isError));

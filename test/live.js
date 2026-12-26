@@ -97,7 +97,7 @@ function send(method, params) {
 
   const list = await send('tools/list', {});
   console.log('✓ tools:', list.tools.map((tool) => tool.name).join(', '));
-  if (list.tools.length !== 3) fail('工具数量不是 3');
+  if (list.tools.length !== 4) fail('工具数量不是 4');
 
   const callStarted = Date.now();
   const result = await send('tools/call', {

@@ -534,7 +534,14 @@ ${error ? `<p class="err">${escapeHtml(error)}</p>` : ''}
             }
           }
           const reply = await callMcp(current, softWaitMs + 15000);
-          if (reply) replies.push(reply);
+          if (reply) {
+            // HTTP 端点只暴露白名单里的工具：dsh_allow（改白名单的）这类管理工具
+            // 只给本机 stdio 客户端用，云端客户端连列都列不到。
+            if (current && current.method === 'tools/list' && reply.result && Array.isArray(reply.result.tools)) {
+              reply.result.tools = reply.result.tools.filter((tool) => ALLOWED_TOOLS.has(tool.name));
+            }
+            replies.push(reply);
+          }
         }
 
         const headers = {};

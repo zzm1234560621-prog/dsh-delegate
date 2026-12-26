@@ -81,6 +81,9 @@ function request(method, p, { headers = {}, body, form } = {}) {
       body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
     });
     check('静态 apiKey 可用', ok.status === 200 && ok.text.includes('dsh_task'));
+    const names = (JSON.parse(ok.text).result.tools || []).map((t) => t.name);
+    check('HTTP 不列出 dsh_allow', !names.includes('dsh_allow'));
+    check('HTTP 只列 3 个工具', names.length === 3, names.join(','));
   }
 
   console.log('\n== 工具与策略 ==');
